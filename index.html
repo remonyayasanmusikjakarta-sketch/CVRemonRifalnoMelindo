@@ -1,3 +1,853 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>O&O — Inventaris, Opname, QR & Kasir Nota Multi-Cabang</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root{
+  --bg:#f2f4f3;--card:#fff;--ink:#1c2526;--mut:#68756f;--line:#e1e6e4;
+  --pri:#0f766e;--priD:#0b5d57;--priSoft:#e6f2f0;--gold:#e9c46a;--hdr:#0c3431;
+  --red:#b91c1c;--redBg:#fee2e2;--grn:#15803d;--grnBg:#dcfce7;--amb:#92400e;--ambBg:#fef3c7;--grayBg:#eef1f0;
+  --blu:#1d4ed8;--bluBg:#dbeafe;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.topbar{position:sticky;top:0;z-index:30;background:linear-gradient(135deg,#0c3431,#11463f);color:#eef4f3;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.topbar-in{max-width:1200px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{width:38px;height:38px;border-radius:10px;background:var(--gold);color:#17323a;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none}
+.brand b{font-size:16px;display:block;line-height:1.15}
+.brand span{font-size:11px;color:#b9cdc9;display:block}
+.branch-pill{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);padding:4px 8px;border-radius:9px;margin-left:8px}
+.branch-pill select{background:#fff;color:var(--ink);border:0;border-radius:6px;padding:4px 8px;font-weight:700;font-size:12.5px;width:auto}
+.sync-dot{width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;margin-right:4px}
+.sync-dot.busy{background:#f59e0b;animation:pulse 1s infinite}
+.sync-dot.err{background:#ef4444}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+nav{display:flex;gap:4px;overflow-x:auto;padding:2px;margin-left:auto}
+nav button{border:0;background:transparent;color:#c4d7d3;padding:7px 11px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:inherit}
+nav button:hover{background:rgba(255,255,255,.12);color:#fff}
+nav button.on{background:var(--gold);color:#17323a}
+main{max-width:1200px;margin:18px auto 70px;padding:0 16px}
+h2{font-size:19px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:13px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(16,40,38,.05)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:14px}
+.stat .lbl{font-size:11.5px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.stat .val{font-size:24px;font-weight:800;margin-top:2px;line-height:1.2}
+.stat .cap{font-size:11.5px;color:var(--mut)}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar .grow{flex:1;min-width:150px}
+input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:1px solid #cbd3d0;border-radius:8px;padding:7px 10px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--priSoft);border-color:var(--pri)}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.fgrid label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mut)}
+.fgrid .full{grid-column:1/-1}
+.btn{font:inherit;font-weight:600;border:1px solid transparent;border-radius:9px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn.pri{background:var(--pri);color:#fff}.btn.pri:hover{background:var(--priD)}
+.btn.gold{background:var(--gold);color:#17323a}.btn.gold:hover{filter:brightness(.96)}
+.btn.ghost{background:#fff;border-color:#cbd3d0;color:var(--ink)}.btn.ghost:hover{border-color:var(--pri);color:var(--pri)}
+.btn.danger{background:#fff;border-color:#f3c2c2;color:var(--red)}.btn.danger:hover{background:var(--redBg)}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:7px}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:11px;background:#fff}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:13px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{background:#f7faf9;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);white-space:nowrap}
+tbody tr:hover{background:#f7faf9}
+tbody tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+.num{font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.b-ok{background:var(--grnBg);color:var(--grn)}.b-warn{background:var(--ambBg);color:var(--amb)}.b-bad{background:var(--redBg);color:var(--red)}.b-mut{background:var(--grayBg);color:var(--mut)}.b-blu{background:var(--bluBg);color:var(--blu)}
+.c-masuk{background:var(--grnBg);color:var(--grn)}.c-keluar{background:var(--redBg);color:var(--red)}.c-opname{background:var(--ambBg);color:var(--amb)}
+.icon-btn{border:0;background:transparent;cursor:pointer;font-size:15px;padding:3px 6px;border-radius:6px;color:var(--mut)}
+.icon-btn:hover{background:var(--grayBg);color:var(--ink)}
+.rowflex{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.empty{border:2px dashed #cfd8d5;border-radius:14px;padding:32px 18px;text-align:center;color:var(--mut)}
+.pos-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:14px;align-items:start}
+.pos-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:9px;max-height:460px;overflow-y:auto;padding-right:4px}
+.pos-card{border:1px solid var(--line);border-radius:11px;padding:10px;background:#fff;cursor:pointer;transition:.15s}
+.pos-card:hover{border-color:var(--pri);box-shadow:0 3px 10px rgba(15,118,110,.12)}
+.pos-card .nm{font-weight:700;font-size:13px;line-height:1.25;margin-bottom:4px}
+.pos-card .pr{color:var(--priD);font-weight:800;font-size:13px}
+.pos-card .st{font-size:11px;color:var(--mut)}
+.mback{position:fixed;inset:0;background:rgba(12,30,28,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow-y:auto;z-index:50}
+.modal{background:#fff;border-radius:16px;max-width:600px;width:100%;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal h3{margin:0 0 4px;font-size:18px}
+.modal .msub{color:var(--mut);font-size:12.5px;margin:0 0 14px}
+.mactions{display:flex;gap:9px;justify-content:flex-end;margin-top:16px}
+#toast-root{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast{background:#12312d;color:#eaf4f2;padding:10px 15px;border-radius:10px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:340px}
+.toast.err{background:#7f1d1d}
+footer{max-width:1200px;margin:0 auto;padding:0 16px 26px;color:var(--mut);font-size:12px}
+.opinput{width:80px;text-align:right;font-weight:700;padding:5px 7px}
+#qr-reader{width:100%;max-width:440px;margin:10px auto;border-radius:12px;overflow:hidden;border:2px solid var(--priSoft)}
+.qr-label-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:10px}
+.qr-label{border:1px dashed #888;border-radius:8px;padding:10px;text-align:center;page-break-inside:avoid}
+.qr-label img{width:110px;height:110px;display:block;margin:0 auto 6px}
+.hint{font-size:11.5px;color:var(--mut)}
+#print-area{display:none}
+@media print{
+ .topbar,main,#toast-root,#modal-root,footer{display:none!important}
+ #print-area{display:block!important}
+ body{background:#fff}
+}
+@media (max-width:860px){
+ .pos-grid{grid-template-columns:1fr}
+ .fgrid{grid-template-columns:1fr}
+ .brand span{display:none}
+}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="topbar-in">
+  <div class="brand">
+    <div class="brand-mark">O&amp;O</div>
+    <div><b>Opus &amp; Organum</b><span>Inventaris, Opname, QR &amp; Nota Multi-Cabang</span></div>
+  </div>
+  <div class="branch-pill">
+    <span class="sync-dot" id="syncDot" title="Status koneksi Google Sheets"></span>
+    <select id="branchSel" title="Pilih cabang aktif"></select>
+    <button class="btn gold sm" style="padding:3px 8px" data-action="sync" title="Muat ulang data dari Google Sheets">↻</button>
+  </div>
+  <nav id="nav"></nav>
+</div></div>
+
+<main id="app"><div class="empty">Menghubungkan ke Google Sheets…</div></main>
+<footer>Tersinkron langsung ke Google Sheets O&amp;O • 5 Cabang: BSD (S), Kartini (P), Kelapa Gading (K), Bona (B), Greenlake City (GLC).</footer>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+<div id="print-area"></div>
+
+<script>
+'use strict';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzK1X0K4zaSUnKZ2EKL45Y_ZMkQtOOWHotolz5Ax_q8kprfIFu-xSdayhaYhTuwFdw-/exec';
+
+const BRANCHES = [
+  { code: 'S',   name: 'BSD' },
+  { code: 'P',   name: 'Kartini' },
+  { code: 'K',   name: 'Kelapa Gading' },
+  { code: 'B',   name: 'Bona' },
+  { code: 'GLC', name: 'Greenlake City' }
+];
+const branchName = c => {
+  const f = BRANCHES.find(b => b.code === c);
+  return f ? `${f.name} (${f.code})` : (c || 'Semua');
+};
+
+const urlBranch = new URLSearchParams(location.search).get('cabang');
+const initialBranch = BRANCHES.some(b => b.code === (urlBranch||'').toUpperCase()) ? urlBranch.toUpperCase() : '';
+
+let db = { items: [], movements: [], opnames: [], notas: [] };
+let ui = {
+  view: 'dashboard',
+  branch: initialBranch,
+  mSearch: '', mKategori: '',
+  opnameId: null,
+  lapJenis: '', lapKet: '',
+  cart: [],
+  posSearch: '',
+  posPelanggan: '', posTelp: '', posDiskon: 0, posMetode: 'Cash', posBayar: 0, posKasir: '', posCatatan: ''
+};
+let activeScanner = null;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rp = n => new Intl.NumberFormat('id-ID').format(Number(n)||0);
+const rpFmt = n => 'Rp ' + rp(n);
+const todayISO = () => new Date().toISOString().slice(0,10);
+const fmtDate = iso => { if(!iso) return '—'; const p=String(iso).slice(0,10).split('-'); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:iso; };
+const qrImgUrl = text => `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(text)}`;
+function toast(msg, err){ const r=$('#toast-root'); const d=document.createElement('div'); d.className='toast'+(err?' err':''); d.textContent=msg; r.appendChild(d); setTimeout(()=>d.remove(),3400); }
+function setSync(state){ const el=$('#syncDot'); if(!el) return; el.className='sync-dot'+(state==='busy'?' busy':state==='err'?' err':''); }
+
+async function stopScanner(){
+  if(activeScanner){
+    try{ await activeScanner.stop(); }catch(e){}
+    try{ activeScanner.clear(); }catch(e){}
+    activeScanner = null;
+  }
+}
+
+async function apiGet(){
+  setSync('busy');
+  try{
+    const res = await fetch(`${API_URL}?action=getAll`);
+    const d = await res.json();
+    if(!d.ok) throw new Error(d.error || 'Gagal memuat data');
+    db = {
+      items: d.items || [],
+      movements: d.movements || [],
+      opnames: d.opnames || [],
+      notas: d.notas || []
+    };
+    setSync('ok');
+    renderApp();
+  }catch(e){
+    setSync('err');
+    toast('Gagal sinkron: ' + e.message, 1);
+    renderApp();
+  }
+}
+
+async function apiPost(payload){
+  setSync('busy');
+  try{
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json();
+    if(!d.ok) throw new Error(d.error || 'Gagal menyimpan');
+    setSync('ok');
+    await apiGet();
+    return d;
+  }catch(e){
+    setSync('err');
+    toast('Error: ' + e.message, 1);
+    return null;
+  }
+}
+
+const fItems = () => ui.branch ? db.items.filter(i => i.cabang === ui.branch) : db.items;
+const fMovs  = () => ui.branch ? db.movements.filter(m => m.cabang === ui.branch) : db.movements;
+const fOps   = () => ui.branch ? db.opnames.filter(o => o.cabang === ui.branch) : db.opnames;
+const fNotas = () => ui.branch ? db.notas.filter(n => n.cabang === ui.branch) : db.notas;
+const activeBranchForWrite = () => ui.branch || 'S';
+
+function renderBranchSel(){
+  const sel = $('#branchSel');
+  if(!sel) return;
+  sel.innerHTML = `<option value="">Semua Cabang</option>` +
+    BRANCHES.map(b => `<option value="${b.code}" ${ui.branch===b.code?'selected':''}>${b.name} (${b.code})</option>`).join('');
+}
+
+const VIEWS = [
+  ['dashboard','Dashboard'],
+  ['kasir','Kasir & Nota'],
+  ['master','Data Barang'],
+  ['transaksi','Transaksi'],
+  ['opname','Opname'],
+  ['nota','Riwayat Nota'],
+  ['laporan','Laporan']
+];
+function renderNav(){
+  $('#nav').innerHTML = VIEWS.map(v => `<button data-action="nav" data-view="${v[0]}" class="${ui.view===v[0]?'on':''}">${v[1]}</button>`).join('');
+}
+function renderApp(){
+  renderBranchSel();
+  renderNav();
+  const fns = { dashboard:VIEW_dashboard, kasir:VIEW_kasir, master:VIEW_master, transaksi:VIEW_transaksi, opname:VIEW_opname, nota:VIEW_nota, laporan:VIEW_laporan };
+  $('#app').innerHTML = (fns[ui.view] || VIEW_dashboard)();
+}
+
+/* ============ DASHBOARD ============ */
+function VIEW_dashboard(){
+  const its = fItems();
+  const nts = fNotas();
+  const totalUnit = its.reduce((a,i)=>a+(+i.stok||0),0);
+  const nilaiStok = its.reduce((a,i)=>a+(+i.stok||0)*(+i.hargaModal||0),0);
+  const omzet = nts.reduce((a,n)=>a+(+n.total||0),0);
+  const low = its.filter(i=>+i.stok<=+i.minStok);
+
+  const perCab = BRANCHES.map(b => {
+    const bi = db.items.filter(i => i.cabang === b.code);
+    const bn = db.notas.filter(n => n.cabang === b.code);
+    return `<tr>
+      <td><b>${b.name}</b> <span class="badge b-blu">${b.code}</span></td>
+      <td class="r num">${rp(bi.length)}</td>
+      <td class="r num">${rp(bi.reduce((a,i)=>a+(+i.stok||0),0))}</td>
+      <td class="r num">${rp(bn.length)}</td>
+      <td class="r num"><b>${rpFmt(bn.reduce((a,n)=>a+(+n.total||0),0))}</b></td>
+    </tr>`;
+  }).join('');
+
+  return `
+  <h2>Dashboard — ${esc(branchName(ui.branch))}</h2>
+  <p class="sub">Ringkasan inventaris & penjualan real-time dari Google Sheets.</p>
+  <div class="cards">
+    <div class="card stat"><div class="lbl">Jenis Barang</div><div class="val">${rp(its.length)}</div><div class="cap">item aktif</div></div>
+    <div class="card stat"><div class="lbl">Total Unit Stok</div><div class="val">${rp(totalUnit)}</div><div class="cap">${ui.branch||'5 cabang'}</div></div>
+    <div class="card stat"><div class="lbl">Nilai Modal Stok</div><div class="val" style="font-size:19px">${rpFmt(nilaiStok)}</div><div class="cap">stok × harga modal</div></div>
+    <div class="card stat"><div class="lbl">Total Omzet Nota</div><div class="val" style="font-size:19px;color:var(--pri)">${rpFmt(omzet)}</div><div class="cap">${rp(nts.length)} nota</div></div>
+    <div class="card stat"><div class="lbl">Perlu Restock</div><div class="val" style="color:${low.length?'var(--amb)':'var(--grn)'}">${rp(low.length)}</div><div class="cap">stok ≤ minimum</div></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:16px">Ringkasan Per Cabang (5 Cabang)</h2>
+    <div class="table-wrap" style="margin-top:10px">
+      <table><thead><tr><th>Cabang</th><th class="r">Jenis Barang</th><th class="r">Unit Stok</th><th class="r">Jml Nota</th><th class="r">Omzet Penjualan</th></tr></thead>
+      <tbody>${perCab}</tbody></table>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:16px">Link Cepat Khusus Per Cabang</h2>
+    <p class="hint" style="margin:4px 0 8px">Bagikan URL ini ke masing-masing cabang agar otomatis terkunci ke cabangnya saat dibuka:</p>
+    <div class="rowflex">${BRANCHES.map(b => `<a class="btn ghost sm" href="?cabang=${b.code}">${b.name} (${b.code})</a>`).join('')}</div>
+  </div>`;
+}
+
+/* ============ KASIR & BUAT NOTA PAYMENT ============ */
+function VIEW_kasir(){
+  const cab = activeBranchForWrite();
+  const its = db.items.filter(i => i.cabang === cab);
+  const q = ui.posSearch.toLowerCase();
+  const filtered = its.filter(i => !q || (i.kode+' '+i.nama).toLowerCase().includes(q));
+  const subtotal = ui.cart.reduce((a,c)=>a+c.qty*c.harga,0);
+  const diskon = Math.max(0, Number(ui.posDiskon)||0);
+  const total = Math.max(0, subtotal - diskon);
+  const bayar = Math.max(0, Number(ui.posBayar)||0);
+  const kembali = Math.max(0, bayar - total);
+
+  const cards = filtered.map(i => `
+    <div class="pos-card" data-action="add-cart" data-id="${i.id}">
+      <div class="nm">${esc(i.nama)}</div>
+      <div class="pr">${rpFmt(i.hargaJual || i.hargaModal)}</div>
+      <div class="st">${esc(i.kode)} • Stok: <b>${rp(i.stok)}</b> ${esc(i.satuan)}</div>
+    </div>`).join('') || `<div class="hint" style="grid-column:1/-1;padding:18px;text-align:center">Belum ada barang di cabang <b>${branchName(cab)}</b>.</div>`;
+
+  const cartRows = ui.cart.map((c,idx) => `
+    <tr>
+      <td><b>${esc(c.nama)}</b><br><span class="hint">${rpFmt(c.harga)}</span></td>
+      <td class="r"><input type="number" min="1" value="${c.qty}" style="width:58px;text-align:right;padding:4px" data-action="cart-qty" data-idx="${idx}"></td>
+      <td class="r num">${rpFmt(c.qty*c.harga)}</td>
+      <td class="r"><button class="icon-btn" data-action="del-cart" data-idx="${idx}">✕</button></td>
+    </tr>`).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--mut);padding:18px">Klik barang di kiri atau scan QR untuk masuk ke nota</td></tr>`;
+
+  return `
+  <div class="rowflex" style="margin-bottom:10px">
+    <h2 style="margin:0">Kasir &amp; Nota Payment — ${esc(branchName(cab))}</h2>
+    <span style="flex:1"></span>
+    <button class="btn gold sm" data-action="qr-scan" data-mode="kasir">📷 Scan QR ke Nota</button>
+    <button class="btn ghost sm" data-action="manual-cart">＋ Item Manual (Jasa/Lainnya)</button>
+  </div>
+  <p class="sub">Pilih barang secara manual atau scan QR cabang <b>${esc(branchName(cab))}</b>. Stok otomatis terpotong saat disimpan.</p>
+  <div class="pos-grid">
+    <div class="card">
+      <div class="toolbar"><input id="posSearch" placeholder="🔍 Cari nama / kode barang…" value="${esc(ui.posSearch)}"></div>
+      <div class="pos-items">${cards}</div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:15.5px">🧾 Keranjang Nota</h3>
+      <div class="table-wrap" style="margin-bottom:12px">
+        <table style="min-width:100%"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Subtotal</th><th></th></tr></thead>
+        <tbody>${cartRows}</tbody></table>
+      </div>
+      <div class="fgrid">
+        <label>Nama Pelanggan<input id="posPel" value="${esc(ui.posPelanggan)}" placeholder="Umum / Nama"></label>
+        <label>No. HP / WA<input id="posTelp" value="${esc(ui.posTelp)}" placeholder="08..."></label>
+        <label>Diskon (Rp)<input id="posDiskon" type="number" min="0" value="${diskon}"></label>
+        <label>Metode Bayar<select id="posMetode">
+          ${['Cash','QRIS','Transfer BCA','Debit/EDC','Lainnya'].map(m=>`<option ${ui.posMetode===m?'selected':''}>${m}</option>`).join('')}
+        </select></label>
+        <label>Nominal Bayar (Rp)<input id="posBayar" type="number" min="0" value="${bayar}"></label>
+        <label>Nama Kasir / Admin<input id="posKasir" value="${esc(ui.posKasir)}" placeholder="Nama Anda"></label>
+        <label class="full">Catatan Nota<input id="posCatatan" value="${esc(ui.posCatatan)}" placeholder="mis. Lunas / Terima kasih"></label>
+      </div>
+      <div style="margin-top:12px;padding:10px 12px;background:#f7faf9;border-radius:10px;font-size:13.5px">
+        <div class="rowflex" style="justify-content:space-between"><span>Subtotal</span><b class="num">${rpFmt(subtotal)}</b></div>
+        <div class="rowflex" style="justify-content:space-between;color:var(--red)"><span>Diskon</span><b class="num">− ${rpFmt(diskon)}</b></div>
+        <div class="rowflex" style="justify-content:space-between;font-size:17px;margin-top:4px;border-top:1px dashed #cbd3d0;padding-top:4px"><span>Total</span><b class="num" style="color:var(--priD)">${rpFmt(total)}</b></div>
+        <div class="rowflex" style="justify-content:space-between;font-size:13px;color:var(--mut)"><span>Kembalian</span><b class="num">${rpFmt(kembali)}</b></div>
+      </div>
+      <div class="rowflex" style="margin-top:12px">
+        <button class="btn ghost sm" data-action="clear-cart">Kosongkan</button>
+        <span style="flex:1"></span>
+        <button class="btn pri" data-action="save-nota">💾 Simpan &amp; Cetak Nota</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ============ MASTER BARANG ============ */
+function VIEW_master(){
+  const q = ui.mSearch.toLowerCase();
+  const rows = fItems().filter(i => !q || (i.kode+' '+i.nama).toLowerCase().includes(q)).map(i => `
+    <tr>
+      <td><span class="badge b-blu">${esc(i.cabang)}</span></td>
+      <td class="num">${esc(i.kode)}</td>
+      <td><b>${esc(i.nama)}</b><br><span class="hint">${esc(i.kategori)} • ${esc(i.lokasi||'—')}</span></td>
+      <td class="r num"><b>${rp(i.stok)}</b> ${esc(i.satuan)}</td>
+      <td class="r num">${rpFmt(i.hargaModal)}</td>
+      <td class="r num"><b>${rpFmt(i.hargaJual)}</b></td>
+      <td>${i.stok<=0?'<span class="badge b-bad">Habis</span>':(i.stok<=i.minStok?'<span class="badge b-warn">Menipis</span>':'<span class="badge b-ok">Aman</span>')}</td>
+      <td class="r" style="white-space:nowrap">
+        <button class="icon-btn" title="Tampilkan QR Label" data-action="show-qr" data-id="${i.id}">🔳</button>
+        <button class="icon-btn" title="Masuk" data-action="tx" data-jenis="masuk" data-id="${i.id}">⬇️</button>
+        <button class="icon-btn" title="Keluar" data-action="tx" data-jenis="keluar" data-id="${i.id}">⬆️</button>
+        <button class="icon-btn" title="Edit" data-action="edit-item" data-id="${i.id}">✏️</button>
+        <button class="icon-btn" title="Hapus" data-action="del-item" data-id="${i.id}">🗑️</button>
+      </td>
+    </tr>`).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--mut);padding:24px">Belum ada barang.</td></tr>`;
+
+  return `
+  <div class="rowflex" style="margin-bottom:10px">
+    <h2 style="margin:0">Data Barang — ${esc(branchName(ui.branch))}</h2>
+    <span style="flex:1"></span>
+    <button class="btn gold" data-action="qr-scan" data-mode="master">📷 Scan QR Barang</button>
+    <button class="btn ghost" data-action="print-all-qr">🖨️ Cetak Semua Label QR</button>
+    <button class="btn pri" data-action="add-item">＋ Tambah Manual</button>
+  </div>
+  <div class="card">
+    <div class="toolbar"><div class="grow"><input id="mSearch" placeholder="🔍 Cari kode / nama barang…" value="${esc(ui.mSearch)}"></div></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Cabang</th><th>Kode</th><th>Nama Barang</th><th class="r">Stok</th><th class="r">Hrg Modal</th><th class="r">Hrg Jual</th><th>Status</th><th class="r">Aksi</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </div>`;
+}
+
+/* ============ TRANSAKSI & TRANSFER ============ */
+function VIEW_transaksi(){
+  const rows = [...fMovs()].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,40).map(m => `
+    <tr>
+      <td class="num">${fmtDate(m.tanggal)}</td>
+      <td><span class="badge b-blu">${esc(m.cabang)}</span></td>
+      <td><span class="badge c-${m.jenis}">${m.jenis}</span></td>
+      <td class="num">${esc(m.kode)}</td><td>${esc(m.nama)}</td>
+      <td class="r num"><b>${m.qty>0?'+':''}${rp(m.qty)}</b></td>
+      <td class="r num">${rp(m.stokSetelah)}</td>
+      <td>${esc(m.ket||'—')}</td>
+    </tr>`).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--mut);padding:22px">Belum ada transaksi.</td></tr>`;
+
+  return `
+  <h2>Transaksi Stok &amp; Transfer Cabang</h2>
+  <p class="sub">Catat barang masuk/keluar secara manual, scan QR, atau pindahkan stok antar 5 cabang (S, P, K, B, GLC).</p>
+  <div class="card rowflex">
+    <button class="btn pri" data-action="tx" data-jenis="masuk">⬇️ Barang Masuk</button>
+    <button class="btn danger" data-action="tx" data-jenis="keluar">⬆️ Barang Keluar</button>
+    <button class="btn gold" data-action="transfer">⇄ Transfer Antar Cabang</button>
+    <button class="btn ghost" data-action="qr-scan" data-mode="master">📷 Scan QR Cepat</button>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Tanggal</th><th>Cabang</th><th>Jenis</th><th>Kode</th><th>Barang</th><th class="r">Qty</th><th class="r">Sisa</th><th>Keterangan</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </div>`;
+}
+
+/* ============ STOCK OPNAME ============ */
+function VIEW_opname(){
+  const cur = db.opnames.find(o => o.id === ui.opnameId);
+  if(cur){
+    const draft = cur.status === 'draft';
+    const rows = (cur.lines||[]).map((l,idx) => {
+      const d = l.stokFisik==null ? null : Number(l.stokFisik) - Number(l.stokSistem);
+      return `<tr>
+        <td class="num">${esc(l.kode)}</td><td><b>${esc(l.nama)}</b></td>
+        <td class="r num">${rp(l.stokSistem)}</td>
+        <td class="r">${draft?`<input type="number" min="0" class="opinput" data-action="op-fisik" data-idx="${idx}" value="${l.stokFisik==null?'':l.stokFisik}">`:`<b>${l.stokFisik==null?'—':rp(l.stokFisik)}</b>`}</td>
+        <td class="r num">${d==null?'—':(d>0?'+'+d:d)}</td>
+      </tr>`;
+    }).join('');
+    return `
+    <div class="rowflex" style="margin-bottom:10px">
+      <button class="btn ghost sm" data-action="back-op">← Daftar Opname</button>
+      <h2 style="margin:0">${esc(cur.judul)} (${esc(cur.cabang)})</h2>
+      <span class="badge ${draft?'b-warn':'b-ok'}">${cur.status}</span>
+    </div>
+    <div class="card">
+      <div class="table-wrap"><table>
+        <thead><tr><th>Kode</th><th>Barang</th><th class="r">Sistem</th><th class="r">Fisik</th><th class="r">Selisih</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      ${draft?`<div class="rowflex" style="margin-top:12px">
+        <button class="btn ghost" data-action="save-op" data-status="draft">Simpan Draft</button>
+        <button class="btn pri" data-action="save-op" data-status="selesai">✔ Selesaikan &amp; Sesuaikan Stok</button>
+      </div>`:''}
+    </div>`;
+  }
+  const rows = fOps().map(o => `
+    <tr>
+      <td><b>${esc(o.judul)}</b></td><td><span class="badge b-blu">${esc(o.cabang)}</span></td>
+      <td class="num">${fmtDate(o.tanggal)}</td><td><span class="badge ${o.status==='selesai'?'b-ok':'b-warn'}">${o.status}</span></td>
+      <td class="r"><button class="btn ghost sm" data-action="open-op" data-id="${o.id}">Buka</button></td>
+    </tr>`).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--mut);padding:22px">Belum ada sesi opname.</td></tr>`;
+  return `
+  <div class="rowflex" style="margin-bottom:10px">
+    <h2 style="margin:0">Stock Opname — ${esc(branchName(ui.branch))}</h2>
+    <span style="flex:1"></span>
+    <button class="btn pri" data-action="new-op">▶ Mulai Opname Baru</button>
+  </div>
+  <div class="card"><div class="table-wrap"><table>
+    <thead><tr><th>Judul</th><th>Cabang</th><th>Tanggal</th><th>Status</th><th class="r">Aksi</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div></div>`;
+}
+
+/* ============ RIWAYAT NOTA ============ */
+function VIEW_nota(){
+  const rows = [...fNotas()].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(n => `
+    <tr>
+      <td class="num"><b>${esc(n.noNota)}</b></td>
+      <td class="num">${fmtDate(n.tanggal)}</td>
+      <td><span class="badge b-blu">${esc(n.cabang)}</span></td>
+      <td>${esc(n.pelanggan||'Umum')}</td>
+      <td><span class="badge b-ok">${esc(n.metodeBayar)}</span></td>
+      <td class="r num"><b>${rpFmt(n.total)}</b></td>
+      <td class="r"><button class="btn ghost sm" data-action="print-nota" data-id="${n.id}">🖨️ Cetak</button></td>
+    </tr>`).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--mut);padding:22px">Belum ada nota penjualan.</td></tr>`;
+  return `
+  <h2>Riwayat Nota Payment — ${esc(branchName(ui.branch))}</h2>
+  <div class="card"><div class="table-wrap"><table>
+    <thead><tr><th>No. Nota</th><th>Tanggal</th><th>Cabang</th><th>Pelanggan</th><th>Metode</th><th class="r">Total</th><th class="r">Aksi</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div></div>`;
+}
+
+/* ============ LAPORAN ============ */
+function VIEW_laporan(){
+  return `
+  <h2>Laporan &amp; Ekspor Data</h2>
+  <p class="sub">Semua data tersimpan langsung di Google Sheets Anda — Anda juga bisa unduh CSV cepat dari sini.</p>
+  <div class="card rowflex">
+    <button class="btn pri" data-action="csv-barang">Ekspor CSV Barang (${esc(ui.branch||'Semua')})</button>
+    <button class="btn gold" data-action="csv-nota">Ekspor CSV Nota (${esc(ui.branch||'Semua')})</button>
+  </div>`;
+}
+
+/* ============ CETAK NOTA PAYMENT ============ */
+function printNotaObj(n){
+  const items = n.items || [];
+  const rows = items.map(it => `
+    <tr>
+      <td style="padding:4px 0">${esc(it.nama)}<br><small style="color:#555">${rp(it.qty)} × ${rpFmt(it.harga)}</small></td>
+      <td style="padding:4px 0;text-align:right;vertical-align:top">${rpFmt(it.qty*it.harga)}</td>
+    </tr>`).join('');
+  $('#print-area').innerHTML = `
+  <div style="max-width:340px;margin:0 auto;font-family:monospace;font-size:12.5px;color:#000">
+    <div style="text-align:center;border-bottom:2px dashed #333;padding-bottom:8px;margin-bottom:8px">
+      <div style="font-size:17px;font-weight:800">OPUS &amp; ORGANUM</div>
+      <div>Cabang: ${esc(branchName(n.cabang))}</div>
+      <div>${esc(n.noNota)}</div>
+    </div>
+    <div style="margin-bottom:8px">
+      Tanggal: ${fmtDate(n.tanggal)}<br>
+      Pelanggan: ${esc(n.pelanggan||'Umum')}${n.telepon?' ('+esc(n.telepon)+')':''}<br>
+      Kasir: ${esc(n.kasir||'—')}
+    </div>
+    <table style="width:100%;border-top:1px dashed #333;border-bottom:1px dashed #333;margin-bottom:8px">${rows}</table>
+    <table style="width:100%">
+      <tr><td>Subtotal</td><td style="text-align:right">${rpFmt(n.subtotal)}</td></tr>
+      ${n.diskon?`<tr><td>Diskon</td><td style="text-align:right">-${rpFmt(n.diskon)}</td></tr>`:''}
+      <tr style="font-weight:800;font-size:14px"><td>TOTAL</td><td style="text-align:right">${rpFmt(n.total)}</td></tr>
+      <tr><td>Bayar (${esc(n.metodeBayar)})</td><td style="text-align:right">${rpFmt(n.bayar)}</td></tr>
+      <tr><td>Kembali</td><td style="text-align:right">${rpFmt(n.kembali)}</td></tr>
+    </table>
+    <div style="text-align:center;border-top:1px dashed #333;margin-top:10px;padding-top:8px">
+      ${esc(n.catatan||'Terima kasih atas kunjungan Anda!')}
+    </div>
+  </div>`;
+  window.print();
+}
+
+/* ============ MODAL QR SCANNER & GENERATOR ============ */
+function openQRModal(mode){
+  openModal(`
+    <h3>📷 Scan QR / Barcode Barang</h3>
+    <p class="msub">${mode==='kasir'
+      ? 'Arahkan kamera ke QR barang untuk langsung memasukkannya ke keranjang nota.'
+      : 'Arahkan kamera ke QR/barcode barang. Jika kode sudah ada, langsung bisa catat Masuk/Keluar. Jika belum ada, form Tambah Barang otomatis terisi!'}</p>
+    <div id="qr-reader"></div>
+    <div style="margin-top:10px">
+      <label class="hint" style="display:block;margin-bottom:4px">Atau ketik / tempel kode hasil scanner USB:</label>
+      <div class="rowflex">
+        <input id="qrManualCode" placeholder="Contoh: BK-001" style="flex:1">
+        <button class="btn pri sm" id="qrManualGo">Proses Kode</button>
+      </div>
+    </div>
+    <div class="mactions"><button type="button" class="btn ghost" data-action="close-modal">Tutup</button></div>
+  `);
+
+  const handleCode = rawCode => {
+    const code = String(rawCode || '').trim();
+    if(!code) return;
+    stopScanner();
+    closeModal();
+    processScannedCode(code, mode);
+  };
+
+  $('#qrManualGo').addEventListener('click', () => handleCode($('#qrManualCode').value));
+  $('#qrManualCode').addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); handleCode(e.target.value); } });
+
+  if(typeof Html5Qrcode !== 'undefined'){
+    activeScanner = new Html5Qrcode('qr-reader');
+    activeScanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 230, height: 230 } },
+      decodedText => handleCode(decodedText),
+      () => {}
+    ).catch(err => {
+      const box = $('#qr-reader');
+      if(box) box.innerHTML = `<div class="empty" style="padding:18px">Kamera tidak dapat diakses (${esc(err)}).<br><span class="hint">Gunakan input kode manual / scanner USB di bawah.</span></div>`;
+    });
+  } else {
+    const box = $('#qr-reader');
+    if(box) box.innerHTML = `<div class="empty" style="padding:18px">Library kamera sedang tidak termuat. Gunakan input kode manual / scanner USB di bawah.</div>`;
+  }
+}
+
+function processScannedCode(raw, mode){
+  let code = raw;
+  try{
+    const parsed = JSON.parse(raw);
+    if(parsed && parsed.kode) code = parsed.kode;
+  }catch(e){}
+
+  const cab = activeBranchForWrite();
+  const found = db.items.find(i => i.cabang === cab && String(i.kode).toLowerCase() === String(code).toLowerCase())
+             || db.items.find(i => String(i.kode).toLowerCase() === String(code).toLowerCase());
+
+  if(mode === 'kasir'){
+    if(!found){
+      toast(`Kode "${code}" belum terdaftar di ${branchName(cab)}.`, 1);
+      itemModal(null, code);
+      return;
+    }
+    if(found.stok <= 0){ toast(`Stok "${found.nama}" habis.`, 1); return; }
+    const ex = ui.cart.find(c => c.itemId === found.id);
+    if(ex){ if(ex.qty < found.stok) ex.qty++; else toast('Melebihi stok tersedia.', 1); }
+    else ui.cart.push({ itemId:found.id, kode:found.kode, nama:found.nama, qty:1, harga:Number(found.hargaJual||found.hargaModal)||0 });
+    toast(`Masuk nota: ${found.nama}`);
+    renderApp();
+    return;
+  }
+
+  if(found){
+    openModal(`
+      <h3>Barang Ditemukan!</h3>
+      <p class="msub"><b>${esc(found.kode)} — ${esc(found.nama)}</b><br>Cabang: ${esc(branchName(found.cabang))} • Stok saat ini: <b>${rp(found.stok)} ${esc(found.satuan)}</b></p>
+      <div class="rowflex" style="margin-top:12px">
+        <button class="btn pri" id="qrActIn">⬇️ Catat Masuk</button>
+        <button class="btn danger" id="qrActOut">⬆️ Catat Keluar</button>
+        <button class="btn ghost" id="qrActEdit">✏️ Edit Data</button>
+      </div>
+      <div class="mactions"><button type="button" class="btn ghost" data-action="close-modal">Tutup</button></div>
+    `);
+    $('#qrActIn').onclick = () => { closeModal(); txModal('masuk', found.id); };
+    $('#qrActOut').onclick = () => { closeModal(); txModal('keluar', found.id); };
+    $('#qrActEdit').onclick = () => { closeModal(); itemModal(found); };
+  } else {
+    toast(`Kode "${code}" belum ada — silakan lengkapi data barang baru.`);
+    itemModal(null, code);
+  }
+}
+
+function showSingleQR(it){
+  if(!it) return;
+  openModal(`
+    <h3>Label QR Barang</h3>
+    <p class="msub">${esc(branchName(it.cabang))} • ${esc(it.kode)}</p>
+    <div style="text-align:center;padding:12px">
+      <img src="${qrImgUrl(it.kode)}" alt="QR ${esc(it.kode)}" style="width:180px;height:180px;border:1px solid var(--line);border-radius:10px;padding:6px">
+      <div style="font-weight:800;font-size:15px;margin-top:8px">${esc(it.nama)}</div>
+      <div class="hint">${esc(it.kode)} • ${rpFmt(it.hargaJual||it.hargaModal)}</div>
+    </div>
+    <div class="mactions">
+      <button type="button" class="btn ghost" data-action="close-modal">Tutup</button>
+      <button type="button" class="btn pri" id="btnPrintOneQR">🖨️ Cetak Label</button>
+    </div>
+  `);
+  $('#btnPrintOneQR').onclick = () => {
+    $('#print-area').innerHTML = `<div class="qr-label" style="width:200px;margin:20px auto"><img src="${qrImgUrl(it.kode)}"><b>${esc(it.kode)}</b><div>${esc(it.nama)}</div><small>${rpFmt(it.hargaJual||it.hargaModal)}</small></div>`;
+    window.print();
+  };
+}
+
+function printAllQR(){
+  const its = fItems();
+  if(!its.length){ toast('Belum ada barang untuk dicetak QR-nya.', 1); return; }
+  const labels = its.map(i => `
+    <div class="qr-label">
+      <img src="${qrImgUrl(i.kode)}" alt="${esc(i.kode)}">
+      <div style="font-weight:800;font-size:12px">${esc(i.kode)}</div>
+      <div style="font-size:11px;line-height:1.2;margin:2px 0">${esc(i.nama)}</div>
+      <div style="font-size:11px;color:#333">${rpFmt(i.hargaJual||i.hargaModal)}</div>
+    </div>`).join('');
+  $('#print-area').innerHTML = `<h3 style="margin:0 0 8px">Label QR Barang — ${esc(branchName(ui.branch))}</h3><div class="qr-label-grid">${labels}</div>`;
+  window.print();
+}
+
+/* ============ MODAL UMUM ============ */
+function openModal(html){ $('#modal-root').innerHTML = `<div class="mback"><div class="modal">${html}</div></div>`; }
+function closeModal(){ stopScanner(); $('#modal-root').innerHTML = ''; }
+function openFormModal(title, sub, formHTML, onSubmit){
+  openModal(`<h3>${title}</h3>${sub?`<p class="msub">${sub}</p>`:''}${formHTML}
+    <div class="mactions"><button type="button" class="btn ghost" data-action="close-modal">Batal</button>
+    <button type="submit" class="btn pri" form="mform">Simpan</button></div>`);
+  const f = $('#mform');
+  f.addEventListener('submit', e => { e.preventDefault(); onSubmit(new FormData(f)); });
+}
+
+function itemModal(it, prefillKode){
+  const edit = !!it;
+  const cab = edit ? it.cabang : activeBranchForWrite();
+  const v = it || {
+    kode: prefillKode || ('ITM-'+String(db.items.length+1).padStart(3,'0')),
+    kategori:'Buku', satuan:'pcs', lokasi:'', hargaModal:0, hargaJual:0, minStok:2, stok:0
+  };
+  openFormModal(edit?'Edit Barang':'Tambah Barang (Manual / QR)', `Cabang: <b>${branchName(cab)}</b>`,
+    `<form id="mform" class="fgrid">
+      ${!edit?`<label>Cabang<select name="cabang">${BRANCHES.map(b=>`<option value="${b.code}" ${cab===b.code?'selected':''}>${b.name} (${b.code})</option>`).join('')}</select></label>`:''}
+      <label>Kode Barang / QR<input name="kode" required value="${esc(v.kode)}"></label>
+      <label>Nama Barang<input name="nama" required value="${esc(v.nama||'')}"></label>
+      <label>Kategori<input name="kategori" value="${esc(v.kategori)}"></label>
+      <label>Satuan<input name="satuan" value="${esc(v.satuan)}"></label>
+      <label>Lokasi / Rak<input name="lokasi" value="${esc(v.lokasi)}"></label>
+      <label>Stok Minimum<input name="minStok" type="number" min="0" value="${v.minStok||0}"></label>
+      <label>Harga Modal (Rp)<input name="hargaModal" type="number" min="0" value="${v.hargaModal||0}"></label>
+      <label>Harga Jual (Rp)<input name="hargaJual" type="number" min="0" value="${v.hargaJual||0}"></label>
+      ${!edit?`<label>Stok Awal<input name="stok" type="number" min="0" value="0"></label>`:''}
+    </form>`, async fd => {
+      const payload = edit
+        ? { action:'editItem', id:it.id, kode:fd.get('kode'), nama:fd.get('nama'), kategori:fd.get('kategori'), satuan:fd.get('satuan'), lokasi:fd.get('lokasi'), minStok:fd.get('minStok'), hargaModal:fd.get('hargaModal'), hargaJual:fd.get('hargaJual') }
+        : { action:'addItem', cabang:fd.get('cabang'), kode:fd.get('kode'), nama:fd.get('nama'), kategori:fd.get('kategori'), satuan:fd.get('satuan'), lokasi:fd.get('lokasi'), minStok:fd.get('minStok'), hargaModal:fd.get('hargaModal'), hargaJual:fd.get('hargaJual'), stok:fd.get('stok'), tanggal:todayISO() };
+      const r = await apiPost(payload);
+      if(r){ closeModal(); toast(edit?'Barang diperbarui.':'Barang ditambahkan ke Google Sheets.'); }
+    });
+}
+
+function txModal(jenis, presetId){
+  const its = fItems();
+  if(!its.length){ toast('Tambahkan barang dulu.',1); return; }
+  openFormModal(jenis==='masuk'?'Barang Masuk':'Barang Keluar', '',
+    `<form id="mform" class="fgrid">
+      <label>Tanggal<input name="tanggal" type="date" value="${todayISO()}"></label>
+      <label>Barang<select name="itemId">${its.map(i=>`<option value="${i.id}" ${presetId===i.id?'selected':''}>[${i.cabang}] ${esc(i.kode)} — ${esc(i.nama)} (stok ${i.stok})</option>`).join('')}</select></label>
+      <label>Jumlah<input name="qty" type="number" min="1" required></label>
+      <label>Keterangan<input name="ket" placeholder="mis. restock, rusak, retur"></label>
+    </form>`, async fd => {
+      const r = await apiPost({ action:'tx', jenis, itemId:fd.get('itemId'), qty:fd.get('qty'), tanggal:fd.get('tanggal'), ket:fd.get('ket') });
+      if(r){ closeModal(); toast('Transaksi tersimpan.'); }
+    });
+}
+
+function transferModal(){
+  const its = fItems();
+  if(!its.length){ toast('Tidak ada barang.',1); return; }
+  openFormModal('Transfer Stok Antar Cabang', 'Stok cabang asal otomatis berkurang & cabang tujuan bertambah.',
+    `<form id="mform" class="fgrid">
+      <label>Tanggal<input name="tanggal" type="date" value="${todayISO()}"></label>
+      <label>Barang Asal<select name="itemId">${its.map(i=>`<option value="${i.id}">[${i.cabang}] ${esc(i.kode)} — ${esc(i.nama)} (stok ${i.stok})</option>`).join('')}</select></label>
+      <label>Ke Cabang Tujuan<select name="toBranch">${BRANCHES.map(b=>`<option value="${b.code}">${b.name} (${b.code})</option>`).join('')}</select></label>
+      <label>Jumlah Transfer<input name="qty" type="number" min="1" required></label>
+      <label class="full">Catatan<input name="ket" placeholder="mis. dikirim via kurir"></label>
+    </form>`, async fd => {
+      const r = await apiPost({ action:'transfer', itemId:fd.get('itemId'), toBranch:fd.get('toBranch'), qty:fd.get('qty'), tanggal:fd.get('tanggal'), ket:fd.get('ket') });
+      if(r){ closeModal(); toast('Transfer antar cabang berhasil!'); }
+    });
+}
+
+/* ============ CSV ============ */
+function dlCSV(name, rows){
+  const csv = rows.map(r=>r.map(v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'}));
+  a.download = name; a.click();
+}
+
+/* ============ EVENTS ============ */
+document.addEventListener('click', async e => {
+  if(e.target.classList && e.target.classList.contains('mback')){ closeModal(); return; }
+  const el = e.target.closest('[data-action]');
+  if(!el) return;
+  const a = el.dataset.action;
+
+  if(a==='nav'){ ui.view = el.dataset.view; renderApp(); }
+  else if(a==='sync'){ await apiGet(); toast('Data disinkronkan.'); }
+  else if(a==='close-modal'){ closeModal(); }
+  else if(a==='qr-scan'){ openQRModal(el.dataset.mode || 'master'); }
+  else if(a==='show-qr'){ showSingleQR(db.items.find(i=>i.id===el.dataset.id)); }
+  else if(a==='print-all-qr'){ printAllQR(); }
+  else if(a==='add-item'){ itemModal(null); }
+  else if(a==='edit-item'){ itemModal(db.items.find(i=>i.id===el.dataset.id)); }
+  else if(a==='del-item'){
+    if(confirm('Hapus barang ini dari Google Sheets?')){
+      const r = await apiPost({ action:'deleteItem', id:el.dataset.id });
+      if(r) toast('Barang dihapus.');
+    }
+  }
+  else if(a==='tx'){ txModal(el.dataset.jenis, el.dataset.id); }
+  else if(a==='transfer'){ transferModal(); }
+  else if(a==='add-cart'){
+    const it = db.items.find(i=>i.id===el.dataset.id);
+    if(!it) return;
+    if(it.stok<=0){ toast('Stok barang ini habis.',1); return; }
+    const ex = ui.cart.find(c=>c.itemId===it.id);
+    if(ex){ if(ex.qty < it.stok) ex.qty++; else toast('Melebihi stok tersedia.',1); }
+    else ui.cart.push({ itemId:it.id, kode:it.kode, nama:it.nama, qty:1, harga:Number(it.hargaJual||it.hargaModal)||0 });
+    renderApp();
+  }
+  else if(a==='manual-cart'){
+    openFormModal('Tambah Item Manual ke Nota','Untuk jasa servis, les, atau barang non-stok.',
+      `<form id="mform" class="fgrid">
+        <label class="full">Nama Item / Jasa<input name="nama" required></label>
+        <label>Qty<input name="qty" type="number" min="1" value="1" required></label>
+        <label>Harga Satuan (Rp)<input name="harga" type="number" min="0" required></label>
+      </form>`, fd => {
+        ui.cart.push({ itemId:'', kode:'MANUAL', nama:fd.get('nama'), qty:Math.max(1,+fd.get('qty')||1), harga:Math.max(0,+fd.get('harga')||0) });
+        closeModal(); renderApp();
+      });
+  }
+  else if(a==='del-cart'){ ui.cart.splice(+el.dataset.idx,1); renderApp(); }
+  else if(a==='clear-cart'){ ui.cart=[]; ui.posDiskon=0; ui.posBayar=0; renderApp(); }
+  else if(a==='save-nota'){
+    if(!ui.cart.length){ toast('Keranjang nota masih kosong.',1); return; }
+    const cab = activeBranchForWrite();
+    const subtotal = ui.cart.reduce((s,c)=>s+c.qty*c.harga,0);
+    const diskon = Math.max(0,+ui.posDiskon||0);
+    const total = Math.max(0,subtotal-diskon);
+    const bayar = Math.max(0,+ui.posBayar||total);
+    const kembali = Math.max(0,bayar-total);
+    const payload = {
+      action:'createNota', cabang:cab, tanggal:todayISO(),
+      pelanggan:ui.posPelanggan||'Umum', telepon:ui.posTelp||'',
+      items:ui.cart, subtotal, diskon, pajak:0, total,
+      metodeBayar:ui.posMetode, bayar, kembali,
+      kasir:ui.posKasir, catatan:ui.posCatatan, status:'LUNAS'
+    };
+    const r = await apiPost(payload);
+    if(r){
+      toast(`Nota ${r.noNota} tersimpan & stok terpotong!`);
+      printNotaObj({ ...payload, noNota:r.noNota });
+      ui.cart=[]; ui.posDiskon=0; ui.posBayar=0; ui.posPelanggan=''; ui.posTelp=''; ui.posCatatan='';
+      renderApp();
+    }
+  }
+  else if(a==='print-nota'){
+    const n = db.notas.find(x=>x.id===el.dataset.id);
+    if(n) printNotaObj(n);
+  }
+  else if(a==='new-op'){
+    const cab = activeBranchForWrite();
+    const its = db.items.filter(i=>i.cabang===cab);
+    if(!its.length){ toast('Belum ada barang di cabang ini.',1); return; }
+    const ses = {
+      id:'op_'+Date.now(), judul:`Opname ${branchName(cab)} ${fmtDate(todayISO())}`,
+      tanggal:todayISO(), cabang:cab, status:'draft',
+      lines:its.map(i=>({ itemId:i.id, kode:i.kode, nama:i.nama, stokSistem:i.stok, stokFisik:null }))
+    };
+    db.opnames.push(ses); ui.opnameId = ses.id; renderApp();
+  }
+  else if(a==='open-op'){ ui.opnameId = el.dataset.id; renderApp(); }
+  else if(a==='back-op'){ ui.opnameId = null; renderApp(); }
+  else if(a==='save-op'){
+    const cur = db.opnames.find(o=>o.id===ui.opnameId);
+    if(!cur) return;
+    const r = await apiPost({ action:'saveOpname', ...cur, status:el.dataset.status });
+    if(r){ toast(el.dataset.status==='selesai'?'Opname selesai & stok disesuaikan!':'Draft opname tersimpan.'); ui.opnameId=null; renderApp(); }
+  }
+  else if(a==='csv-barang'){
+    dlCSV(`barang-${ui.branch||'semua'}.csv`, [['Cabang','Kode','Nama','Kategori','Lokasi','Satuan','Stok','Harga Modal','Harga Jual'], ...fItems().map(i=>[i.cabang,i.kode,i.nama,i.kategori,i.lokasi,i.satuan,i.stok,i.hargaModal,i.hargaJual])]);
+  }
+  else if(a==='csv-nota'){
+    dlCSV(`nota-${ui.branch||'semua'}.csv`, [['No Nota','Tanggal','Cabang','Pelanggan','Metode','Subtotal','Diskon','Total'], ...fNotas().map(n=>[n.noNota,n.tanggal,n.cabang,n.pelanggan,n.metodeBayar,n.subtotal,n.diskon,n.total])]);
+  }
+});
+
 document.addEventListener('change', e => {
   const t = e.target;
   if(t.id==='branchSel'){ ui.branch = t.value; ui.cart=[]; ui.opnameId=null; renderApp(); }
